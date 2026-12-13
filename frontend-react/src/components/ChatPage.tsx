@@ -7,7 +7,6 @@ import {
   MapPin,
   Menu,
   Mic,
-  Package,
   Square,
   UserCheck,
   Volume2,
@@ -15,10 +14,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { WakePhase } from '../hooks/useWakeWord'
-import type { ChatResult, Customer, Product } from '../lib/api'
+import type { ChatResult, Customer } from '../lib/api'
 import type { ShopLocation } from '../lib/location'
-import type { ProductVisualOverride } from '../utils/productVisuals'
-import { ProductThumb } from './ProductThumb'
 import { TypewriterText } from './TypewriterText'
 
 export interface ChatMessage {
@@ -70,8 +67,6 @@ export function extractOrderBadge(result: ChatResult | null): OrderActionBadge |
 interface Props {
   messages: ChatMessage[]
   customers: Customer[]
-  products: Product[]
-  visualOverrides?: Record<number, ProductVisualOverride>
   shopLocation: ShopLocation
   selectedCustomer: Customer | null
   onSelectCustomer: (customer: Customer | null) => void
@@ -106,8 +101,6 @@ interface Props {
 export function ChatPage({
   messages,
   customers,
-  products,
-  visualOverrides = {},
   shopLocation,
   selectedCustomer,
   onSelectCustomer,
@@ -144,8 +137,6 @@ export function ChatPage({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const typedMsgIdsRef = useRef<Set<string>>(new Set())
 
-  const availableProducts = products.filter((p) => p.is_available && p.stock_qty > 0)
-
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, busy])
@@ -174,20 +165,6 @@ export function ChatPage({
     if (!trimmed || busy || isRecording) return
     onSendText(trimmed)
     setInput('')
-  }
-
-  const insertProductChip = (prod: Product) => {
-    setInput((prev) => {
-      const base = prev.trim()
-      if (!base) {
-        return selectedCustomer
-          ? `Naya order book karo ${selectedCustomer.name} ke naam se: 1 ${prod.unit} ${prod.name}`
-          : `Naya order book karo 1 ${prod.unit} ${prod.name}`
-      }
-      const sep = base.endsWith(':') ? ' ' : ', '
-      return `${base}${sep}1 ${prod.unit} ${prod.name}`
-    })
-    inputRef.current?.focus()
   }
 
   return (
@@ -586,47 +563,6 @@ export function ChatPage({
                   </button>
                 )
               })}
-            </div>
-          )}
-
-          {/* Quick Saman Strip: Compact Horizontal Visual Product Cards */}
-          {availableProducts.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#A1A1AA]">
-                  <Package size={12} className="text-[var(--accent)]" /> Quick Saman Strip
-                </span>
-                <span className="font-mono text-[10px] text-[#A1A1AA]/70">Tap to add 1 unit</span>
-              </div>
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {availableProducts.slice(0, 12).map((p) => (
-                  <motion.button
-                    key={p.id}
-                    type="button"
-                    disabled={busy || isRecording}
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.96 }}
-                    transition={{ type: 'spring', stiffness: 450, damping: 28 }}
-                    onClick={() => insertProductChip(p)}
-                    className="group flex w-[112px] shrink-0 cursor-pointer flex-col items-start rounded-xl border border-[#27272A] bg-[#111113] p-2 text-left transition-colors duration-150 hover:border-[#3F3F46] hover:bg-[#18181B] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <div className="flex w-full items-center justify-between gap-1">
-                      <ProductThumb
-                        product={p}
-                        visualOverrides={visualOverrides}
-                        sizeClass="h-9 w-9"
-                      />
-                      <span className="rounded border border-[#27272A] bg-[#09090B] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--accent)]">
-                        ₹{Math.round(p.price_inr)}
-                      </span>
-                    </div>
-                    <div className="mt-2 w-full truncate text-[11.5px] font-medium text-[#FAFAFA]">
-                      {p.name}
-                    </div>
-                    <div className="font-mono text-[10px] text-[#A1A1AA]">per {p.unit}</div>
-                  </motion.button>
-                ))}
-              </div>
             </div>
           )}
 

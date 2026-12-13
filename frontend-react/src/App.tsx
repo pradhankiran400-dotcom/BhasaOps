@@ -583,8 +583,6 @@ export default function App() {
               <ChatPage
                 messages={messages}
                 customers={customers}
-                products={products}
-                visualOverrides={visualOverrides}
                 shopLocation={shopLocation}
                 selectedCustomer={selectedCustomer}
                 onSelectCustomer={setSelectedCustomer}
