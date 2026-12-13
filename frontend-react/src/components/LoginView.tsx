@@ -10,6 +10,7 @@ import {
   verifyGoogleAuth,
   type UserProfile,
 } from '../lib/api'
+import { TypewriterText } from './TypewriterText'
 
 interface GoogleJwtPayload {
   name?: string
@@ -366,7 +367,12 @@ export function LoginView({ initialPendingUser = null, onComplete, onCancelOnboa
             </div>
 
             <p className="mt-2 text-[13px] leading-relaxed text-[#A1A1AA]">
-              Vernacular Voice &amp; Order Operations for Indian MSMEs
+              <TypewriterText
+                text="Vernacular Voice & Order Operations for Indian MSMEs"
+                speedMs={20}
+                startDelayMs={120}
+                showCursor
+              />
             </p>
 
             {/* Email OTP Flow */}

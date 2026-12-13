@@ -108,7 +108,10 @@ def _send_via_resend(
 
 def _log_delivery_error(provider: str, recipient: str, exc: Exception) -> str:
     exc_type = type(exc).__name__
-    exc_msg = str(exc).strip() or repr(exc)
+    if isinstance(exc, OSError):
+        exc_msg = f"errno={exc.errno} strerror={exc.strerror!r} ({exc})"
+    else:
+        exc_msg = str(exc).strip() or repr(exc)
     line = f"[bhashaops.auth] {provider} delivery failed for {recipient} | {exc_type}: {exc_msg}"
     print(line, flush=True)
     logger.error(line)
@@ -148,7 +151,22 @@ def send_email_otp(email: str) -> dict:
             "message": "SMTP / RESEND_API_KEY not configured — using dev_mode OTP.",
         }
 
-    smtp_err_summary: Optional[str] = None
+    if resend_key:
+        try:
+            _send_via_resend(resend_key, resend_from, clean_email, otp_code)
+            return {
+                "sent": True,
+                "dev_mode": False,
+                "dev_otp": None,
+                "email": clean_email,
+                "expires_in_seconds": OTP_EXPIRY_MINUTES * 60,
+                "message": f"6-digit verification code sent to {clean_email}.",
+            }
+        except Exception as e:
+            resend_err_summary = _log_delivery_error("Resend", clean_email, e)
+            if not smtp_configured:
+                raise AuthServiceError(f"Failed to deliver OTP email ({resend_err_summary}).") from e
+
     if smtp_configured:
         try:
             smtp_port = int(smtp_port_raw)
@@ -166,27 +184,10 @@ def send_email_otp(email: str) -> dict:
                 "message": f"6-digit verification code sent to {clean_email}.",
             }
         except Exception as e:
-            smtp_err_summary = _log_delivery_error("SMTP", clean_email, e)
-            if not resend_key:
-                raise AuthServiceError(
-                    f"Failed to deliver OTP email via SMTP ({type(e).__name__}). Check SMTP settings."
-                ) from e
-
-    if resend_key:
-        try:
-            _send_via_resend(resend_key, resend_from, clean_email, otp_code)
-            return {
-                "sent": True,
-                "dev_mode": False,
-                "dev_otp": None,
-                "email": clean_email,
-                "expires_in_seconds": OTP_EXPIRY_MINUTES * 60,
-                "message": f"6-digit verification code sent to {clean_email}.",
-            }
-        except Exception as e:
-            _log_delivery_error("Resend", clean_email, e)
-            reason = f"{smtp_err_summary}; Resend {type(e).__name__}" if smtp_err_summary else type(e).__name__
-            raise AuthServiceError(f"Failed to deliver OTP email ({reason}).") from e
+            _log_delivery_error("SMTP", clean_email, e)
+            raise AuthServiceError(
+                f"Failed to deliver OTP email via SMTP ({type(e).__name__}). Check SMTP settings."
+            ) from e
 
     raise AuthServiceError("Failed to deliver OTP email.")
 

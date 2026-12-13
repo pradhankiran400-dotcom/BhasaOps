@@ -19,6 +19,7 @@ import type { ChatResult, Customer, Product } from '../lib/api'
 import type { ShopLocation } from '../lib/location'
 import type { ProductVisualOverride } from '../utils/productVisuals'
 import { ProductThumb } from './ProductThumb'
+import { TypewriterText } from './TypewriterText'
 
 export interface ChatMessage {
   id: string
@@ -141,6 +142,7 @@ export function ChatPage({
   const [recordSeconds, setRecordSeconds] = useState(0)
   const bottomRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const typedMsgIdsRef = useRef<Set<string>>(new Set())
 
   const availableProducts = products.filter((p) => p.is_available && p.stock_qty > 0)
 
@@ -389,7 +391,7 @@ export function ChatPage({
                 Odia · Hindi · Hinglish · English
               </div>
               <h1 className="mt-3 text-xl font-semibold tracking-tight text-[#FAFAFA]">
-                Store voice &amp; chat operations
+                <TypewriterText text="Store voice & chat operations" speedMs={22} showCursor />
               </h1>
               <p className="mt-1.5 max-w-lg text-[13.5px] leading-relaxed text-[#A1A1AA]">
                 Speak or type an order request in any vernacular mix. Spoken items match against your Dukan&apos;s
@@ -403,9 +405,13 @@ export function ChatPage({
             </div>
           ) : (
             <div className="space-y-6">
-              {messages.map((msg) => {
+              {messages.map((msg, idx) => {
                 const badge = extractOrderBadge(msg.result)
                 const isPlayingThis = playingKey === msg.id
+                const shouldTypeReply =
+                  idx === messages.length - 1 &&
+                  Boolean(msg.result?.reply) &&
+                  !typedMsgIdsRef.current.has(msg.id)
                 return (
                   <div key={msg.id} className="space-y-3 transition-opacity duration-150">
                     {/* User message */}
@@ -435,7 +441,20 @@ export function ChatPage({
                           <p className="text-[13px] text-red-400">{msg.error}</p>
                         ) : msg.result ? (
                           <>
-                            <p className="text-[#FAFAFA]">{msg.result.reply}</p>
+                            <p className="text-[#FAFAFA]">
+                              {shouldTypeReply ? (
+                                <TypewriterText
+                                  text={msg.result.reply}
+                                  speedMs={14}
+                                  showCursor
+                                  onComplete={() => {
+                                    typedMsgIdsRef.current.add(msg.id)
+                                  }}
+                                />
+                              ) : (
+                                msg.result.reply
+                              )}
+                            </p>
 
                             <div className="flex flex-wrap items-center gap-2 pt-1">
                               {badge && (
